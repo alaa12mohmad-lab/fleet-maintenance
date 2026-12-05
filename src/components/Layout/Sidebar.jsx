@@ -1,10 +1,13 @@
 // src/components/Layout/Sidebar.jsx
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { collection, query, where, onSnapshot } from 'firebase/firestore'
+import { db } from '../../firebase/config'
 import { useAuth } from '../../context/AuthContext'
 import {
   LayoutDashboard, Truck, Wrench, Droplets, FileText,
   Bell, BarChart2, Users, Mail, Settings, X, Shield,
-  Gauge, User, UserCog
+  Gauge, User, UserCog, Activity
 } from 'lucide-react'
 
 const navItems = [
@@ -22,6 +25,7 @@ const navItems = [
 
 const adminItems = [
   { to: '/admin/users', label: 'المستخدمون', icon: Users },
+  { to: '/admin/monitor', label: 'متابعة السائقين', icon: Activity },
   { to: '/admin/drivers', label: 'السائقون', icon: UserCog },
   { to: '/admin/invitations', label: 'الدعوات', icon: Mail },
   { to: '/admin/permissions', label: 'الصلاحيات', icon: Shield },
@@ -30,6 +34,12 @@ const adminItems = [
 export default function Sidebar({ open, onClose, alertCount = 0 }) {
   const { isAdmin, hasPermission, userProfile } = useAuth()
   const location = useLocation()
+  const [openFaults, setOpenFaults] = useState(0)
+  useEffect(() => {
+    if (!isAdmin) return
+    const q = query(collection(db, 'fault_reports'), where('status', '==', 'open'))
+    return onSnapshot(q, s => setOpenFaults(s.size), () => setOpenFaults(0))
+  }, [isAdmin])
 
   return (
     <>
@@ -105,6 +115,9 @@ export default function Sidebar({ open, onClose, alertCount = 0 }) {
                 >
                   <Icon className="w-5 h-5 flex-shrink-0" />
                   <span>{label}</span>
+                  {to === '/admin/monitor' && openFaults > 0 && (
+                    <span className="mr-auto bg-red-500 text-white text-[10px] font-bold rounded-full px-1.5 py-0.5">{openFaults}</span>
+                  )}
                 </NavLink>
               ))}
             </>

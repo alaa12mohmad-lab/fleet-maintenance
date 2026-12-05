@@ -19,6 +19,7 @@ import AdminUsers from './pages/admin/Users'
 import Invitations from './pages/admin/Invitations'
 import Permissions from './pages/admin/Permissions'
 import AdminDrivers from './pages/admin/Drivers'
+import DriverMonitor from './pages/admin/DriverMonitor'
 import DriverRoutes from './pages/driver/DriverApp'
 import { LangProvider } from './i18n'
 
@@ -73,6 +74,7 @@ function AppRoutes() {
 
         {/* Admin Routes */}
         <Route path="admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+        <Route path="admin/monitor" element={<AdminRoute><DriverMonitor /></AdminRoute>} />
         <Route path="admin/drivers" element={<AdminRoute><AdminDrivers /></AdminRoute>} />
         <Route path="admin/invitations" element={<AdminRoute><Invitations /></AdminRoute>} />
         <Route path="admin/permissions" element={<AdminRoute><Permissions /></AdminRoute>} />
