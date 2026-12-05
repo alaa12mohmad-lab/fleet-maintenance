@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import {
   LayoutDashboard, Truck, Wrench, Droplets, FileText,
   Bell, BarChart2, Users, Mail, Settings, X, Shield,
-  Gauge, User
+  Gauge, User, UserCog
 } from 'lucide-react'
 
 const navItems = [
@@ -22,6 +22,7 @@ const navItems = [
 
 const adminItems = [
   { to: '/admin/users', label: 'المستخدمون', icon: Users },
+  { to: '/admin/drivers', label: 'السائقون', icon: UserCog },
   { to: '/admin/invitations', label: 'الدعوات', icon: Mail },
   { to: '/admin/permissions', label: 'الصلاحيات', icon: Shield },
 ]

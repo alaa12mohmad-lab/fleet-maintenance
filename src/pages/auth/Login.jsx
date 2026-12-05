@@ -100,12 +100,12 @@ export default function Login() {
           {mode === 'login' && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className="label">البريد الإلكتروني</label>
+                <label className="label">البريد الإلكتروني أو اسم المستخدم</label>
                 <div className="relative">
                   <Mail className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
-                    type="email" name="email" value={form.email} onChange={handleChange}
-                    className="input-field pr-10" placeholder="your@email.com" required autoComplete="email"
+                    type="text" name="email" value={form.email} onChange={handleChange}
+                    className="input-field pr-10" placeholder="your@email.com" required autoComplete="username" autoCapitalize="none" dir="ltr"
                   />
                 </div>
               </div>

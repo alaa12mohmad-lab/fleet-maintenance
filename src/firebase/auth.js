@@ -15,7 +15,8 @@ export const ADMIN_EMAIL = 'alaa12mohmad@gmail.com'
 
 // ─── تسجيل الدخول ─────────────────────────────────────────────
 export const loginUser = async (email, password) => {
-  const userCredential = await signInWithEmailAndPassword(auth, email, password)
+  const loginEmail = email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@fleet.local`
+  const userCredential = await signInWithEmailAndPassword(auth, loginEmail, password)
   const user = userCredential.user
 
   // تحديث آخر تسجيل دخول

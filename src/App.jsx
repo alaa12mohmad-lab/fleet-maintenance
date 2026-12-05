@@ -18,6 +18,8 @@ import Reports from './pages/Reports'
 import AdminUsers from './pages/admin/Users'
 import Invitations from './pages/admin/Invitations'
 import Permissions from './pages/admin/Permissions'
+import AdminDrivers from './pages/admin/Drivers'
+import DriverRoutes from './pages/driver/DriverApp'
 
 // Route Guard
 function ProtectedRoute({ children }) {
@@ -46,7 +48,8 @@ function AdminRoute({ children }) {
 }
 
 function AppRoutes() {
-  const { currentUser } = useAuth()
+  const { currentUser, userProfile } = useAuth()
+  if (currentUser && userProfile?.role === 'driver') return <DriverRoutes />
   return (
     <Routes>
       <Route path="/login" element={currentUser ? <Navigate to="/" replace /> : <Login />} />
@@ -69,6 +72,7 @@ function AppRoutes() {
 
         {/* Admin Routes */}
         <Route path="admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
+        <Route path="admin/drivers" element={<AdminRoute><AdminDrivers /></AdminRoute>} />
         <Route path="admin/invitations" element={<AdminRoute><Invitations /></AdminRoute>} />
         <Route path="admin/permissions" element={<AdminRoute><Permissions /></AdminRoute>} />
       </Route>

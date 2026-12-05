@@ -36,6 +36,7 @@ function PermissionsModal({ isOpen, onClose, user }) {
             <option value="user">مستخدم عادي</option>
             <option value="supervisor">مشرف</option>
             <option value="manager">مدير قسم</option>
+            <option value="driver">سائق</option>
           </select>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -74,7 +75,7 @@ export default function AdminUsers() {
     } catch { toast.error('حدث خطأ') }
   }
 
-  const ROLE_LABELS = { admin:'مدير النظام', manager:'مدير قسم', supervisor:'مشرف', user:'مستخدم عادي' }
+  const ROLE_LABELS = { admin:'مدير النظام', manager:'مدير قسم', supervisor:'مشرف', user:'مستخدم عادي', driver:'سائق' }
 
   if (loading) return <LoadingSpinner />
 
