@@ -20,6 +20,7 @@ import Invitations from './pages/admin/Invitations'
 import Permissions from './pages/admin/Permissions'
 import AdminDrivers from './pages/admin/Drivers'
 import DriverRoutes from './pages/driver/DriverApp'
+import { LangProvider } from './i18n'
 
 // Route Guard
 function ProtectedRoute({ children }) {
@@ -86,7 +87,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <LangProvider><AppRoutes /></LangProvider>
         <Toaster
           position="top-center"
           toastOptions={{
