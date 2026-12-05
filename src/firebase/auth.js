@@ -66,6 +66,7 @@ export const registerInvitedUser = async (email, password, displayName) => {
     createdAt:    new Date(),
     lastLogin:    null,
     invitedBy:    invitation.invitedBy || '',
+    invitationId: invDoc.id,
   })
 
   // تحديث حالة الدعوة
