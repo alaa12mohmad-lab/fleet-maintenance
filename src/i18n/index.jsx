@@ -16,6 +16,9 @@ const dict = {
     photo_required: 'صورة العداد إجبارية', description_required: 'اكتب وصف العطل', error: 'حدث خطأ',
     photoDeleted: 'الصورة محذوفة', hours: 'ساعة', km: 'كم', loading: 'جاري التحميل...',
     changePassword: 'حسابي', sentBy: 'سجّلها',
+    requestTransfer: 'طلب نقل لمعدة أخرى', chooseMachine: 'اختر المعدة الجديدة', transferSent: 'تم إرسال طلب النقل',
+    transferPending: 'طلب نقل قيد المراجعة إلى', transferApproved: 'تمت الموافقة على نقلك إلى', transferRejected: 'تم رفض آخر طلب نقل',
+    noteOptional: 'ملاحظة (اختياري)', machine_required: 'اختر المعدة', equipmentGroup: 'المعدات', vehicleGroup: 'السيارات',
   },
   en: {
     myMachine: 'Your machine', plate: 'Plate', currentReading: 'Current reading', lastOil: 'Last oil change',
@@ -31,6 +34,9 @@ const dict = {
     photo_required: 'Meter photo is required', description_required: 'Describe the fault', error: 'Something went wrong',
     photoDeleted: 'Photo deleted', hours: 'hrs', km: 'km', loading: 'Loading...',
     changePassword: 'My account', sentBy: 'By',
+    requestTransfer: 'Request transfer to another machine', chooseMachine: 'Choose the new machine', transferSent: 'Transfer request sent',
+    transferPending: 'Transfer request pending for', transferApproved: 'Your transfer was approved to', transferRejected: 'Your last transfer request was rejected',
+    noteOptional: 'Note (optional)', machine_required: 'Choose a machine', equipmentGroup: 'Equipment', vehicleGroup: 'Vehicles',
   },
 }
 

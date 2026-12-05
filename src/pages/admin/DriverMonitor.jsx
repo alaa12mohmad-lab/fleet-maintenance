@@ -4,12 +4,13 @@ import { useOutletContext } from 'react-router-dom'
 import {
   collection, query, orderBy, limit, onSnapshot, doc, updateDoc, addDoc, serverTimestamp,
 } from 'firebase/firestore'
-import { Activity, Gauge, Droplets, AlertTriangle, Clock, Pencil, CheckCircle2 } from 'lucide-react'
+import { Activity, Gauge, Droplets, AlertTriangle, Clock, Pencil, CheckCircle2, Repeat } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { db } from '../../firebase/config'
 import { getAllUsers } from '../../firebase/firestore'
 import { useAuth } from '../../context/AuthContext'
 import { Modal } from '../../components/Common'
+import { resolveTransfer } from '../../firebase/drivers'
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US')
 const fmtTime = (ts) => (ts?.toDate ? ts.toDate().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '...')
@@ -155,6 +156,80 @@ function StaleTab({ equipment, vehicles }) {
 
 const STATUS = { open: ['جديد', 'badge-red'], in_progress: ['قيد المعالجة', 'badge-blue'], resolved: ['تم الحل', 'badge-green'] }
 
+function TransfersTab({ equipment, vehicles }) {
+  const { currentUser } = useAuth()
+  const reqs = useLive('transfer_requests')
+  const [users, setUsers] = useState([])
+  const [override, setOverride] = useState({})
+  const [busy, setBusy] = useState('')
+  const [filter, setFilter] = useState('pending')
+
+  useEffect(() => { getAllUsers().then(setUsers).catch(() => {}) }, [])
+  const findDriver = (r) => users.find(u => (u.driverId || u.id) === r.driverId && u.isActive && !u.replacedBy)
+  const labelOf = (i) => `${i.name}${i.plateNumber ? ' — ' + i.plateNumber : ''}`
+
+  const finish = async (r, approve) => {
+    setBusy(r.id)
+    try {
+      let finalItem = null
+      if (approve) {
+        const sel = override[r.id] || `${r.toItemType}:${r.toItemId}`
+        const [type, id] = sel.split(':')
+        const found = (type === 'vehicle' ? vehicles : equipment).find(i => i.id === id)
+        if (!found) throw new Error('المعدة غير موجودة')
+        finalItem = { id, type, name: found.name }
+      }
+      const drv = findDriver(r)
+      if (approve && !drv) throw new Error('حساب السائق غير موجود أو معطل')
+      await resolveTransfer(r, drv, finalItem, currentUser.uid)
+      toast.success(approve ? 'تم النقل' : 'تم الرفض')
+    } catch (e) { toast.error(e.message) } finally { setBusy('') }
+  }
+
+  const rows = reqs.filter(r => (filter === 'pending' ? r.status === 'pending' : true))
+  const STAT = { pending: ['قيد المراجعة', 'badge-blue'], approved: ['موافق عليه', 'badge-green'], rejected: ['مرفوض', 'badge-red'] }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        {[['pending', 'المعلّقة'], ['all', 'الكل']].map(([k, l]) => (
+          <button key={k} onClick={() => setFilter(k)} className={filter === k ? 'btn-primary' : 'btn-secondary'}>{l}</button>
+        ))}
+      </div>
+      {rows.length === 0 && <div className="card text-center text-slate-500 text-sm">لا توجد طلبات</div>}
+      {rows.map(r => {
+        const [label, cls] = STAT[r.status] || STAT.pending
+        return (
+          <div key={r.id} className="card p-3 space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-white font-bold text-sm">{r.driverName}</span>
+              <span className={cls}>{label}</span>
+              <span className="text-xs text-slate-500">{fmtTime(r.createdAt)}</span>
+            </div>
+            <div className="text-sm text-slate-300">
+              من: {r.fromItemName || 'بدون معدة'} ← إلى: <b className="text-white">{r.toItemName}</b>
+            </div>
+            {r.note && <div className="text-xs text-slate-400">ملاحظة: {r.note}</div>}
+            {r.status === 'approved' && <div className="text-xs text-emerald-300">النقل النهائي: {r.finalItemName}{r.edited ? ' (معدّل)' : ''}</div>}
+            {r.status === 'pending' && (
+              <>
+                <select className="input-field" value={override[r.id] || `${r.toItemType}:${r.toItemId}`} onChange={e => setOverride(o => ({ ...o, [r.id]: e.target.value }))}>
+                  <optgroup label="المعدات">{equipment.map(i => <option key={i.id} value={`equipment:${i.id}`}>{labelOf(i)}</option>)}</optgroup>
+                  <optgroup label="السيارات">{vehicles.map(i => <option key={i.id} value={`vehicle:${i.id}`}>{labelOf(i)}</option>)}</optgroup>
+                </select>
+                <div className="flex gap-2">
+                  <button disabled={busy === r.id} onClick={() => finish(r, false)} className="btn-secondary flex-1 justify-center">رفض</button>
+                  <button disabled={busy === r.id} onClick={() => finish(r, true)} className="btn-primary flex-1 justify-center">موافقة</button>
+                </div>
+              </>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function FaultsTab() {
   const faults = useLive('fault_reports')
   const [filter, setFilter] = useState('active')
@@ -208,7 +283,7 @@ function FaultsTab() {
 export default function DriverMonitor() {
   const { equipment = [], vehicles = [] } = useOutletContext() || {}
   const [tab, setTab] = useState('feed')
-  const tabs = [['feed', 'آخر العمليات', Activity], ['stale', 'بدون قراءة', Clock], ['faults', 'بلاغات الأعطال', AlertTriangle]]
+  const tabs = [['feed', 'آخر العمليات', Activity], ['stale', 'بدون قراءة', Clock], ['faults', 'بلاغات الأعطال', AlertTriangle], ['transfers', 'طلبات النقل', Repeat]]
 
   return (
     <div className="space-y-5 animate-in">
@@ -225,6 +300,7 @@ export default function DriverMonitor() {
       {tab === 'feed' && <FeedTab equipment={equipment} vehicles={vehicles} />}
       {tab === 'stale' && <StaleTab equipment={equipment} vehicles={vehicles} />}
       {tab === 'faults' && <FaultsTab />}
+      {tab === 'transfers' && <TransfersTab equipment={equipment} vehicles={vehicles} />}
     </div>
   )
 }

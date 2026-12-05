@@ -84,3 +84,15 @@ export async function submitFault({ profile, item, itemType, description, file }
   await batch.commit()
   if (file) pruneDriverPhotos(item.id)
 }
+
+export async function requestTransfer({ profile, item, itemType, toItem, toType, note }) {
+  if (!toItem) throw new Error('machine_required')
+  const batch = writeBatch(db)
+  batch.set(doc(collection(db, 'transfer_requests')), {
+    driverId: profile.driverId || profile.uid, driverDocId: profile.uid, driverName: profile.displayName || '',
+    fromItemId: item?.id || '', fromItemType: item ? itemType : '', fromItemName: item?.name || '',
+    toItemId: toItem.id, toItemType: toType, toItemName: toItem.name || '',
+    note: (note || '').trim(), status: 'pending', dayNum: riyadhDayNum(), createdAt: serverTimestamp(),
+  })
+  await batch.commit()
+}

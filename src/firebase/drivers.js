@@ -90,3 +90,16 @@ export async function replaceDriverAccount(oldDriver, { username, password }, ad
   await updateDoc(doc(db, 'users', oldDriver.id), { isActive: false, replacedBy: uid })
   return uid
 }
+
+// الموافقة على طلب نقل (ممكن بمعدة مختلفة عن المطلوبة) أو رفضه
+export async function resolveTransfer(req, driverDoc, finalItem, adminUid) {
+  if (finalItem && driverDoc) {
+    await assignDriverToItem(driverDoc, finalItem.id, finalItem.type, adminUid)
+  }
+  await updateDoc(doc(db, 'transfer_requests', req.id), {
+    status: finalItem ? 'approved' : 'rejected',
+    finalItemId: finalItem?.id || '', finalItemType: finalItem?.type || '', finalItemName: finalItem?.name || '',
+    edited: !!finalItem && finalItem.id !== req.toItemId,
+    resolvedBy: adminUid, resolvedAt: serverTimestamp(),
+  })
+}

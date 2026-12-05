@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Routes, Route, Navigate, Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { doc, onSnapshot, collection, query, where } from 'firebase/firestore'
-import { Truck, LogOut, Gauge, Droplets, User, Camera, AlertTriangle, Pencil, Languages } from 'lucide-react'
+import { Truck, LogOut, Gauge, Droplets, User, Camera, AlertTriangle, Pencil, Languages, Repeat } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { db } from '../../firebase/config'
 import { logoutUser } from '../../firebase/auth'
 import { useAuth } from '../../context/AuthContext'
 import { useT } from '../../i18n'
 import { Modal, LoadingSpinner } from '../../components/Common'
-import { submitReading, editReading, submitOilChange, submitFault } from '../../firebase/driverOps'
+import { submitReading, editReading, submitOilChange, submitFault, requestTransfer } from '../../firebase/driverOps'
 import { riyadhDayNum, riyadhDateString } from '../../utils/imageUtils'
 import Profile from '../Profile'
 
@@ -158,6 +158,60 @@ function FaultModal({ isOpen, onClose, ctx }) {
   )
 }
 
+function TransferModal({ isOpen, onClose, ctx }) {
+  const { t } = useT()
+  const [sel, setSel] = useState('')
+  const [note, setNote] = useState('')
+  const [eq, setEq] = useState([])
+  const [vh, setVh] = useState([])
+  const [loading, run] = useSubmit(t, onClose)
+
+  useEffect(() => {
+    if (!isOpen) return
+    setSel(''); setNote('')
+    const u1 = onSnapshot(collection(db, 'equipments'), s => setEq(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => {})
+    const u2 = onSnapshot(collection(db, 'vehicles'), s => setVh(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => {})
+    return () => { u1(); u2() }
+  }, [isOpen])
+
+  const label = (i) => `${i.name}${i.plateNumber ? ' — ' + i.plateNumber : ''}`
+  const submit = (e) => {
+    e.preventDefault()
+    const [type, id] = sel.split(':')
+    const toItem = (type === 'vehicle' ? vh : eq).find(i => i.id === id)
+    run(() => requestTransfer({ profile: ctx.profile, item: ctx.item, itemType: ctx.itemType, toItem, toType: type, note }), 'transferSent')
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={t('requestTransfer')}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="label">{t('chooseMachine')} *</label>
+          <select className="input-field" value={sel} onChange={e => setSel(e.target.value)} required>
+            <option value="">—</option>
+            <optgroup label={t('equipmentGroup')}>{eq.filter(i => i.id !== ctx.item?.id).map(i => <option key={i.id} value={`equipment:${i.id}`}>{label(i)}</option>)}</optgroup>
+            <optgroup label={t('vehicleGroup')}>{vh.filter(i => i.id !== ctx.item?.id).map(i => <option key={i.id} value={`vehicle:${i.id}`}>{label(i)}</option>)}</optgroup>
+          </select>
+        </div>
+        <div><label className="label">{t('noteOptional')}</label><input className="input-field" value={note} onChange={e => setNote(e.target.value)} /></div>
+        <Actions onCancel={onClose} loading={loading} t={t} label={t('send')} />
+      </form>
+    </Modal>
+  )
+}
+
+function TransferStatus({ transfers }) {
+  const { t } = useT()
+  const last = transfers[0]
+  if (!last) return null
+  if (last.status === 'pending') return <div className="p-3 rounded-xl bg-amber-900/20 text-amber-300 text-sm">{t('transferPending')} <b>{last.toItemName}</b></div>
+  if (last.status === 'approved' && Date.now() - (last.resolvedAt?.toMillis?.() || 0) < 2 * 86400000)
+    return <div className="p-3 rounded-xl bg-emerald-900/20 text-emerald-300 text-sm">{t('transferApproved')} <b>{last.finalItemName || last.toItemName}</b></div>
+  if (last.status === 'rejected' && Date.now() - (last.resolvedAt?.toMillis?.() || 0) < 2 * 86400000)
+    return <div className="p-3 rounded-xl bg-red-900/20 text-red-300 text-sm">{t('transferRejected')}</div>
+  return null
+}
+
 function Thumb({ url }) {
   const { t } = useT()
   const [broken, setBroken] = useState(false)
@@ -174,6 +228,16 @@ function useMyRecords(coll, profile, itemId) {
     const q = query(collection(db, coll), where('driverId', '==', driverId), where('equipmentId', '==', itemId))
     return onSnapshot(q, s => setRows(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))), () => setRows([]))
   }, [coll, driverId, itemId])
+  return rows
+}
+
+function useMyTransfers(profile) {
+  const [rows, setRows] = useState([])
+  const driverId = profile.driverId || profile.uid
+  useEffect(() => {
+    const q = query(collection(db, 'transfer_requests'), where('driverId', '==', driverId))
+    return onSnapshot(q, s => setRows(s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))), () => setRows([]))
+  }, [driverId])
   return rows
 }
 
@@ -197,13 +261,20 @@ function DriverHome() {
 
   const readings = useMyRecords('meter_readings', userProfile, assignedItemId)
   const oils = useMyRecords('oil_changes', userProfile, assignedItemId)
+  const transfers = useMyTransfers(userProfile)
+  const hasPending = transfers[0]?.status === 'pending'
 
   if (loading) return <LoadingSpinner />
   if (!item) return (
-    <div className="card text-center">
-      <div className="text-4xl mb-3">🚧</div>
-      <h2 className="text-white font-bold mb-1">{t('noMachine')}</h2>
-      <p className="text-slate-400 text-sm">{t('noMachineHint')}</p>
+    <div className="space-y-3">
+      <TransferStatus transfers={transfers} />
+      <div className="card text-center">
+        <div className="text-4xl mb-3">🚧</div>
+        <h2 className="text-white font-bold mb-1">{t('noMachine')}</h2>
+        <p className="text-slate-400 text-sm">{t('noMachineHint')}</p>
+        {!hasPending && <button onClick={() => setModal('transfer')} className="btn-secondary justify-center mt-4 w-full"><Repeat className="w-4 h-4" /> {t('requestTransfer')}</button>}
+      </div>
+      <TransferModal isOpen={modal === 'transfer'} onClose={() => setModal(null)} ctx={{ item: null, itemType, profile: userProfile }} />
     </div>
   )
 
@@ -220,6 +291,7 @@ function DriverHome() {
 
   return (
     <div className="space-y-4">
+      <TransferStatus transfers={transfers} />
       <div className="card">
         <div className="text-xs text-slate-500 mb-1">{t('myMachine')}</div>
         <div className="text-xl font-bold text-white">{item.name}</div>
@@ -272,6 +344,11 @@ function DriverHome() {
         ))}
       </div>
 
+      {!hasPending && (
+        <button onClick={() => setModal('transfer')} className="btn-ghost w-full justify-center text-slate-400 text-sm"><Repeat className="w-4 h-4" /> {t('requestTransfer')}</button>
+      )}
+
+      <TransferModal isOpen={modal === 'transfer'} onClose={close} ctx={ctx} />
       <ReadingModal isOpen={modal === 'reading'} onClose={close} ctx={ctx} edit={editTarget} />
       <OilModal isOpen={modal === 'oil'} onClose={close} ctx={ctx} />
       <FaultModal isOpen={modal === 'fault'} onClose={close} ctx={ctx} />

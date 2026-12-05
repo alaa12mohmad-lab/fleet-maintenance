@@ -37,8 +37,10 @@ export default function Sidebar({ open, onClose, alertCount = 0 }) {
   const [openFaults, setOpenFaults] = useState(0)
   useEffect(() => {
     if (!isAdmin) return
-    const q = query(collection(db, 'fault_reports'), where('status', '==', 'open'))
-    return onSnapshot(q, s => setOpenFaults(s.size), () => setOpenFaults(0))
+    let a = 0, b = 0
+    const u1 = onSnapshot(query(collection(db, 'fault_reports'), where('status', '==', 'open')), s => { a = s.size; setOpenFaults(a + b) }, () => {})
+    const u2 = onSnapshot(query(collection(db, 'transfer_requests'), where('status', '==', 'pending')), s => { b = s.size; setOpenFaults(a + b) }, () => {})
+    return () => { u1(); u2() }
   }, [isAdmin])
 
   return (

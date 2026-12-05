@@ -1,8 +1,9 @@
 // src/context/AuthContext.jsx
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import { auth } from '../firebase/config'
-import { getUserProfile } from '../firebase/firestore'
+import { doc, onSnapshot } from 'firebase/firestore'
+import { db } from '../firebase/config'
 import { ADMIN_EMAIL, getAdminPermissions } from '../firebase/auth'
 
 const AuthContext = createContext(null)
@@ -17,9 +18,11 @@ export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null)
   const [userProfile, setUserProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const profileUnsub = useRef(null)
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
+      if (profileUnsub.current) { profileUnsub.current(); profileUnsub.current = null }
       setCurrentUser(user)
       if (user) {
         try {
@@ -33,12 +36,15 @@ export const AuthProvider = ({ children }) => {
               permissions: getAdminPermissions(),
             })
           } else {
-            const profile = await getUserProfile(user.uid)
-            if (profile && profile.isActive) {
-              setUserProfile(profile)
-            } else {
-              setUserProfile(null)
-            }
+            // متابعة حية لملف المستخدم (يتحدث فورًا لو تغيّرت المعدة أو التفعيل)
+            await new Promise((resolve) => {
+              let first = true
+              profileUnsub.current = onSnapshot(doc(db, 'users', user.uid), (snap) => {
+                const profile = snap.exists() ? { id: snap.id, ...snap.data() } : null
+                setUserProfile(profile && profile.isActive ? profile : null)
+                if (first) { first = false; resolve() }
+              }, () => { setUserProfile(null); if (first) { first = false; resolve() } })
+            })
           }
         } catch (err) {
           console.error('Error fetching user profile:', err)
@@ -49,7 +55,7 @@ export const AuthProvider = ({ children }) => {
       }
       setLoading(false)
     })
-    return unsub
+    return () => { unsub(); if (profileUnsub.current) profileUnsub.current() }
   }, [])
 
   const isAdmin = userProfile?.role === 'admin' || currentUser?.email === ADMIN_EMAIL
